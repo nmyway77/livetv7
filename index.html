@@ -593,7 +593,7 @@ async function play(slug, noAuto){   // noAuto: 처음 열 때 — 화면은 그
     playKbs(c, noAuto);
   } else if (c.type === "youtube" || c.type === "youtube-live") {
     // 채널을 누르면 소리까지 바로 나오게 (음소거 없이 재생). 아이폰·아이패드는 소리 켠 자동재생을 브라우저가 막아 영상이 멈추므로 음소거로 시작
-    const q = noAuto ? "autoplay=0" : (IS_IOS ? "autoplay=1&mute=1" : "autoplay=1&mute=0");
+    const q = (noAuto ? "autoplay=0" : (IS_IOS ? "autoplay=1&mute=1" : "autoplay=1&mute=0")) + "&enablejsapi=1&origin=" + encodeURIComponent(location.origin);   /* 댓글 창(mw-ytcmt)이 지금 영상을 알 수 있게 */
     const src2 = c.type === "youtube"
       ? `https://www.youtube.com/embed/${c.id}?${q}&playsinline=1`
       : `https://www.youtube.com/embed/live_stream?channel=${c.id}&${q}&playsinline=1`;
@@ -1198,5 +1198,6 @@ else {
   window.openWdEdit = () => { work = WEBDRAMA.map(w => Object.assign({}, w)); q("#weQ").value = ""; q("#weRes").innerHTML = ""; draw(); back.classList.add("show"); };
 })();
 </script>
+<script src="https://myway.kr/mw-ytcmt.js?v=1" defer></script>
 </body>
 </html>
