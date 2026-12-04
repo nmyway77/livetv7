@@ -985,19 +985,22 @@ function bigView(el){
 $("player").addEventListener("click", e => { if (e.target.closest(".wd-big")) { bigView(document.querySelector(".wd-main")); return; } if (e.target.closest("#wdFeedBtn")) { showWdFeed(); return; } if (e.target.closest("#wdEditBtn")) { openWdEdit(); return; } const c = e.target.closest(".wd-card"); if (c) playWebdrama(+c.dataset.wd); });
 /* ===== 🔔 새 영상: 누를 때만 각 채널의 최근 영상(유튜브 RSS, rss2json 경유)을 모아 날짜순으로 — 쇼츠 제외 ===== */
 function makeFeed(opt){
-  /* opt: { box, sources:[{q:'channel_id=UC..'|'playlist_id=PL..', name}], onPick(list, k) } */
-  let FEED = null, days = 3, loading = false;
+  /* opt: { box, key, sources:[{id:'UC..'|'PL..', name}], onPick(list, k) }
+     빠르게: ① 지난번 결과를 바로 보여 주고 ② 마이웨이 서버(/api/ytfeed)에서 15개씩 한꺼번에 받아 ③ 오는 대로 화면에 바로 추가.
+     서버에서 못 받은 것만 rss2json으로 다시. */
+  let FEED = null, PART = [], days = 3, loading = false, rt = 0;
   const ta = document.createElement("textarea"); const unesc = s => { ta.innerHTML = String(s); return ta.value; };
   const ago = d => { const m = Math.floor((Date.now() - d) / 60000); if (m < 60) return Math.max(1, m) + "분 전"; const h = Math.floor(m / 60); if (h < 24) return h + "시간 전"; return Math.floor(h / 24) + "일 전"; };
+  const CK = opt.key || "liveTvFeedCache", FRESH = 15 * 60000;
   function render(st){
     const box = opt.box; if (!box) return; const D = [[1, "24시간"], [3, "3일"], [7, "7일"]];
-    const list = (FEED || []).filter(x => Date.now() - x.d <= days * 86400000);
+    const list = (FEED || PART).filter(x => Date.now() - x.d <= days * 86400000);
     box.innerHTML = `<div class="fd-top"><span class="lb">올라온 지</span>` + D.map(d => `<button type="button" class="fd-chip${d[0] === days ? " on" : ""}" data-d="${d[0]}">${d[1]}</button>`).join("")
       + `<button type="button" class="fd-chip fd-re">↻ 다시 불러오기</button><span class="fd-st">${st || (list.length + "개 · 쇼츠 제외")}</span></div><div class="fd-grid"></div>`;
-    box.querySelectorAll(".fd-chip[data-d]").forEach(b => b.onclick = () => { days = +b.dataset.d; render(); });
-    box.querySelector(".fd-re").onclick = () => { FEED = null; load(); };
+    box.querySelectorAll(".fd-chip[data-d]").forEach(b => b.onclick = () => { days = +b.dataset.d; render(loading ? stTxt() : ""); });
+    box.querySelector(".fd-re").onclick = () => { FEED = null; try { localStorage.removeItem(CK); } catch(e) {} load(); };
     const g = box.querySelector(".fd-grid");
-    if (FEED && !list.length) { g.outerHTML = `<div class="fd-empty">이 기간에 올라온 새 영상이 없어요</div>`; return; }
+    if (!list.length) { g.outerHTML = `<div class="fd-empty">${loading ? "새 영상을 찾는 중이에요… 찾는 대로 바로 보여 드려요" : "이 기간에 올라온 새 영상이 없어요"}</div>`; return; }
     list.forEach((x, k) => {
       const it = document.createElement("div"); it.className = "fd-it";
       it.innerHTML = `<img loading="lazy" alt="" src="https://i.ytimg.com/vi/${x.v}/mqdefault.jpg"><div class="tx"><b></b><small></small></div>`;
@@ -1005,23 +1008,43 @@ function makeFeed(opt){
       it.onclick = () => opt.onPick(list, k); g.appendChild(it);
     });
   }
-  function one(s, tries){
-    return fetch("https://api.rss2json.com/v1/api.json?rss_url=" + encodeURIComponent("https://www.youtube.com/feeds/videos.xml?" + s.q))
+  let done = 0, total = 0; const stTxt = () => "불러오는 중… " + done + "/" + total;
+  function one(s, tries){   /* 예비 길: rss2json */
+    return fetch("https://api.rss2json.com/v1/api.json?rss_url=" + encodeURIComponent("https://www.youtube.com/feeds/videos.xml?" + (/^UC/.test(s.id) ? "channel_id=" : "playlist_id=") + s.id))
       .then(r => r.json()).then(j => {
-        if (j.status !== "ok") { if ((tries || 0) < 3) return new Promise(ok => setTimeout(ok, 2500 * ((tries || 0) + 1))).then(() => one(s, (tries || 0) + 1)); return []; }
+        if (j.status !== "ok") { if ((tries || 0) < 2) return new Promise(ok => setTimeout(ok, 1500 * ((tries || 0) + 1))).then(() => one(s, (tries || 0) + 1)); return []; }
         return (j.items || []).filter(i => !/\/shorts\//.test(i.link || "")).map(i => {
           const m = String(i.link || "").match(/[?&]v=([\w-]{11})/); const d = Date.parse(String(i.pubDate || "").replace(" ", "T") + "Z");
-          return (m && !isNaN(d)) ? { v: m[1], t: unesc(i.title || ""), ch: s.name, d } : null; }).filter(Boolean);
+          return (m && !isNaN(d)) ? { v: m[1], t: unesc(i.title || ""), d } : null; }).filter(Boolean);
       }).catch(() => []);
   }
   function load(){
-    if (FEED) { render(); return; }
-    if (loading) return; loading = true;
-    const srcs = opt.sources; let k = 0, done = 0; const out = [], seen = {};
-    render("불러오는 중… 0/" + srcs.length);
-    const worker = () => { if (k >= srcs.length) return Promise.resolve(); const s = srcs[k++];
-      return one(s).then(a => { a.forEach(x => { if (!seen[x.v]) { seen[x.v] = 1; out.push(x); } }); done++; const st = opt.box && opt.box.querySelector(".fd-st"); if (st && !FEED) st.textContent = "불러오는 중… " + done + "/" + srcs.length; return worker(); }); };
-    Promise.all([worker(), worker(), worker(), worker()]).then(() => { out.sort((a, b) => b.d - a.d); FEED = out; loading = false; render(); });
+    if (FEED && !loading) { render(); return; }
+    if (loading) { render(stTxt()); return; }
+    let cache = null; try { cache = JSON.parse(localStorage.getItem(CK) || "null"); } catch(e) {}
+    if (cache && Array.isArray(cache.items) && Date.now() - cache.t < FRESH) { FEED = cache.items; render(); return; }
+    loading = true; PART = []; const seen = {};
+    const srcs = opt.sources.filter(s => s && s.id); total = srcs.length; done = 0;
+    if (cache && Array.isArray(cache.items)) { PART = cache.items.slice(); PART.forEach(x => seen[x.v] = 1); }   /* 지난번 것 먼저 보여 주고 새로 고침 */
+    const add = (s, a) => { (a || []).forEach(x => { if (!seen[x.v]) { seen[x.v] = 1; PART.push({ v: x.v, t: x.t, ch: s.name, d: x.d }); } }); };
+    const paint = () => { if (rt) return; rt = setTimeout(() => { rt = 0; if (!loading) return; PART.sort((a, b) => b.d - a.d); const box = opt.box, y = window.scrollY; render(stTxt()); if (box) window.scrollTo(0, y); }, 250); };
+    render(stTxt());
+    const miss = [], groups = [];
+    for (let i = 0; i < srcs.length; i += 15) groups.push(srcs.slice(i, i + 15));
+    const viaServer = grp => {
+      const ch = grp.filter(s => /^UC/.test(s.id)).map(s => s.id), pl = grp.filter(s => !/^UC/.test(s.id)).map(s => s.id);
+      const ctl = new AbortController(); const tm = setTimeout(() => ctl.abort(), 12000);
+      return fetch("https://myway.kr/api/ytfeed?ids=" + ch.join(",") + "&pl=" + pl.join(","), { signal: ctl.signal }).then(r => r.ok ? r.json() : {}).catch(() => ({}))
+        .then(j => { clearTimeout(tm); grp.forEach(s => { if (Array.isArray(j[s.id])) { add(s, j[s.id]); done++; } else miss.push(s); }); paint(); });
+    };
+    Promise.all(groups.map(viaServer)).then(() => {
+      let k = 0; const worker = () => { if (k >= miss.length) return Promise.resolve(); const s = miss[k++]; return one(s).then(a => { add(s, a); done++; paint(); return worker(); }); };
+      return Promise.all([worker(), worker(), worker(), worker()]);
+    }).then(() => {
+      PART.sort((a, b) => b.d - a.d); FEED = PART.filter(x => Date.now() - x.d <= 8 * 86400000); loading = false; clearTimeout(rt); rt = 0;
+      try { localStorage.setItem(CK, JSON.stringify({ t: Date.now(), items: FEED })); } catch(e) {}
+      if (opt.box) render();
+    });
   }
   return { load };
 }
@@ -1029,7 +1052,8 @@ function makeFeed(opt){
 /* 웹드라마 새 영상: 채널(쇼츠 제외 목록의 채널) + 작품 재생목록의 최근 영상 */
 const wdFeed = makeFeed({
   get box(){ return $("wdFeedBox"); },
-  get sources(){ return WEBDRAMA.map(w => ({ q: w.list.startsWith("UULF") ? "channel_id=UC" + w.list.slice(4) : "playlist_id=" + w.list, name: w.n })); },   /* 편집한 목록 그대로 */
+  key: "liveTvWdFeedV1",
+  get sources(){ return WEBDRAMA.map(w => ({ id: w.list.startsWith("UULF") ? "UC" + w.list.slice(4) : w.list, name: w.n })); },   /* 편집한 목록 그대로 */
   onPick: (list, k) => playWdIds(list, k)
 });
 function showWdFeed(){
