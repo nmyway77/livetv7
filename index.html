@@ -242,6 +242,7 @@ const CHANNELS = (function(s,k){var b=atob(s),u=new Uint8Array(b.length);for(var
 /* 방송사별 TV: 그 방송사 채널을 한 화면에서(myway.kr/tv-kbs.html·tv-sbs.html) — [지상파] 오른쪽 탭으로 화면 전체 */
 CHANNELS.push({ slug: "kbstv", name: "KBS", cat: "방송사KBS", type: "link", url: "https://myway.kr/tv-kbs.html?auto=1" });
 CHANNELS.push({ slug: "jtbctv", name: "JTBC", cat: "방송사JTBC", type: "link", url: "https://myway.kr/tv-jtbc.html?auto=1" });   // JTBC 뉴스: SOOP 재생기로 화면 안 재생
+CHANNELS.push({ slug: "chatv", name: "채널A", cat: "방송사채널A", type: "link", url: "https://myway.kr/tv-cha.html?auto=1" });   // 채널A 본방송: 마이웨이 서버(myway-tv)가 주소를 받아 와 화면 안 재생
 CHANNELS.push({ slug: "sbstv", name: "SBS", cat: "방송사SBS", type: "link", url: "https://myway.kr/tv-sbs.html?auto=1" });
 CHANNELS.push({ slug: "ebstv", name: "EBS", cat: "방송사EBS", type: "link", url: "https://myway.kr/tv-ebs.html?auto=1" });
 CHANNELS.push({ slug: "ytntv", name: "YTN", cat: "방송사YTN", type: "link", url: "https://myway.kr/tv-ytn.html?auto=1" });
@@ -350,8 +351,8 @@ toParent({ type:"LIVETV_MARKS_GET" });
 
 /* 상단 탭: 스포츠·인터넷방송·지역·종교·키즈·라이프·캠 탭은 숨김 (채널은 '전체'에 그대로)
    그 자리에 채널 바로가기 탭 [SOOP] [MLB다시보기] [치지직] → 누르면 그 채널 화면 바로. [해외]는 지상파 바로 오른쪽 */
-const HIDE_CATS = ["스포츠", "인터넷방송", "지역", "종교", "키즈", "라이프·캠", "해외", "미국방송", "방송사KBS", "방송사JTBC", "방송사SBS", "방송사EBS", "방송사YTN", "방송사연합", "방송사경제", "방송사조선", "방송사아리랑", "방송사불교", "방송사홈쇼핑", "방송사링크"];
-const WIDE_TABS = ["@soop", "@mlb", "@tvgarden", "@ustv", "@kbstv", "@jtbctv", "@sbstv", "@ebstv", "@ytntv", "@yonhaptv", "@econtv", "@chosuntv", "@arirangtv", "@btntv", "@shoptv", "@tvchosun", "@arirang", "@jtbc", "@channela", "@mbc", "@linktv", "웹드라마"];   // 이 탭은 채널 목록 없이 화면 전체 (SOOP·MLB다시보기·TV Garden·OTT)
+const HIDE_CATS = ["스포츠", "인터넷방송", "지역", "종교", "키즈", "라이프·캠", "해외", "미국방송", "방송사KBS", "방송사JTBC", "방송사채널A", "방송사SBS", "방송사EBS", "방송사YTN", "방송사연합", "방송사경제", "방송사조선", "방송사아리랑", "방송사불교", "방송사홈쇼핑", "방송사링크"];
+const WIDE_TABS = ["@soop", "@mlb", "@tvgarden", "@ustv", "@kbstv", "@jtbctv", "@chatv", "@sbstv", "@ebstv", "@ytntv", "@yonhaptv", "@econtv", "@chosuntv", "@arirangtv", "@btntv", "@shoptv", "@tvchosun", "@arirang", "@jtbc", "@channela", "@mbc", "@linktv", "웹드라마"];   // 이 탭은 채널 목록 없이 화면 전체 (SOOP·MLB다시보기·TV Garden·OTT)
 const DIRECT_TABS = [];   /* SOOP·MLB다시보기·치지직·트위치·TV Garden 바로가기 탭은 네비에서 빼고 링크TV(myway.kr/tv-link.html) 맨 위 줄로 옮김 */
 /* OTT 탭: 누르면 화면에 OTT 바로가기 타일 → 각 타일은 새 창으로 열림 */
 const OTT_LIST = [
@@ -470,7 +471,7 @@ function renderTabs(){
   const LEAD = ["지상파", "뉴스"];   // 맨 앞 두 탭(색을 달리함) → 그다음 방송사별 KBS·SBS·EBS → 해외·미국방송 → 나머지
   const btn = (cat, label, cls) => `<button class="${(cls ? cls + ' ' : '') + (cat===currentCat?'on':'')}" data-cat="${esc(cat)}">${esc(label)}</button>`;
   const abroad = CHANNELS.some(c => c.cat === "해외") ? btn("해외", "해외") : "";
-  $("tabs").innerHTML = '<button type="button" class="nav-back" data-back="1" title="마이웨이 메뉴로 돌아가기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5"/><path d="M11 6l-6 6 6 6"/></svg>메뉴</button>' + (IN_FRAME ? (IS_MOBILE ? '' : '<button type="button" class="tvself" data-tvself="1" title="지금 TV를 보고 있어요">📺 TV</button>') + '<button type="button" class="lead" data-go="radio" title="라디오 화면으로 바로 가기">📻 라디오</button>' : '') + btn("@kbstv", "KBS") + btn("@jtbctv", "JTBC") + btn("@ytntv", "YTN") + btn("@yonhaptv", "연합뉴스") + btn("@chosuntv", "TV조선") + btn("@arirangtv", "아리랑TV") + btn("@ebstv", "EBS") + btn("@econtv", "경제TV") + btn("@shoptv", "홈쇼핑") + btn("@btntv", "종교방송&공공") + btn("@linktv", "링크TV") + abroad + btn("@ustv", "미국방송") + cats.filter(c => !LEAD.includes(c) && !DROP_TABS.includes(c)).map(c => btn(c, c)).join("")   // 지상파 오른쪽에 해외, 그다음 OTT
+  $("tabs").innerHTML = '<button type="button" class="nav-back" data-back="1" title="마이웨이 메뉴로 돌아가기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5"/><path d="M11 6l-6 6 6 6"/></svg>메뉴</button>' + (IN_FRAME ? (IS_MOBILE ? '' : '<button type="button" class="tvself" data-tvself="1" title="지금 TV를 보고 있어요">📺 TV</button>') + '<button type="button" class="lead" data-go="radio" title="라디오 화면으로 바로 가기">📻 라디오</button>' : '') + btn("@kbstv", "KBS") + btn("@jtbctv", "JTBC") + btn("@chatv", "채널A") + btn("@ytntv", "YTN") + btn("@yonhaptv", "연합뉴스") + btn("@chosuntv", "TV조선") + btn("@arirangtv", "아리랑TV") + btn("@ebstv", "EBS") + btn("@econtv", "경제TV") + btn("@shoptv", "홈쇼핑") + btn("@btntv", "종교방송&공공") + btn("@linktv", "링크TV") + abroad + btn("@ustv", "미국방송") + cats.filter(c => !LEAD.includes(c) && !DROP_TABS.includes(c)).map(c => btn(c, c)).join("")   // 지상파 오른쪽에 해외, 그다음 OTT
     + DIRECT_TABS.filter(d => CHANNELS.some(c => c.slug === d[1])).map(d => btn("@" + d[1], d[0])).join("");
   centerTab();
 }
@@ -607,7 +608,7 @@ async function play(slug, noAuto){   // noAuto: 처음 열 때 — 화면은 그
       /* 아이폰·아이패드: 방송사 탭마다 화면을 새로 열면 재생기가 새로 만들어져 소리를 매번 다시 켜야 함
          → '한 화면 TV'(myway.kr/tv-one.html) 하나를 계속 두고 방송사만 바꿔 달라고 부탁 — 재생기(영상용 1·유튜브용 1)가 그대로라 한 번 켠 소리가 유지됨.
          (PC·안드로이드는 소리 문제가 없어서 방송사별 화면 그대로 — KBS·SBS의 지금 방송 표시 등 부가 기능 유지) */
-      const onePage = (IS_IOS && !mini) ? ((c.url.match(/^https:\/\/myway\.kr\/(tv-(?:kbs|jtbc|sbs|ebs|ytn|yonhap|chosun|arirang|btn|shop|econ)\.html)/) || [])[1] || "") : "";
+      const onePage = (IS_IOS && !mini) ? ((c.url.match(/^https:\/\/myway\.kr\/(tv-(?:kbs|jtbc|cha|sbs|ebs|ytn|yonhap|chosun|arirang|btn|shop|econ)\.html)/) || [])[1] || "") : "";
       if (onePage) {
         const oneFr = box.querySelector('iframe[data-one="1"]');
         const buildOne = () => { box.innerHTML = `<iframe data-one="1" src="https://myway.kr/tv-one.html?embed=1&p=${onePage}${noAuto ? "" : "&i=0"}" allow="autoplay; encrypted-media; picture-in-picture; fullscreen; local-network-access; loopback-network" allowfullscreen></iframe>`; };
